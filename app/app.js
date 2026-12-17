@@ -25,6 +25,8 @@ app.listen(port, () => {
     console.log("Caching disabled")
 });
 
+app.get("/", async (req, res) => res.json({message: "Icon Scraper server running"}));
+
 app.delete("/delete", async (req, res) => {
   let status = null
 
