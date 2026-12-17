@@ -14,16 +14,42 @@ const CACHE_TYPE = (process.env.CACHE_TYPE || "none").toLowerCase();
 const VALID_TYPES = ["none", "url", "full"];
 
 const cacheType = VALID_TYPES.includes(CACHE_TYPE)
-    ? CACHE_TYPE
-    : "none";
+  ? CACHE_TYPE
+  : "none";
 
-app.listen(port, () => {
-  console.log(`Server running on port ${port}`);
 
-  cacheType !== "none" ?
-    console.log(`Caching enabled (${cacheType} mode)`) :
-    console.log("Caching disabled")
-});
+
+
+async function startServer() {
+  try {
+    console.log("Checking icon cache for pending migrations...");
+    const stats = await iconCache.migrateCache({ concurrency: 5 });
+
+    if (stats.total > 0) {
+      console.log(
+        `Cache migration completed: ${stats.migrated}/${stats.total} migrated (${stats.failed} failed).`
+      );
+    }
+  } catch (error) {
+    // Loga o erro mas não impede o servidor de subir caso haja falha inesperada
+    console.error("Error during cache migration:", error);
+  }
+
+  app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+
+    cacheType !== "none" ?
+      console.log(`Caching enabled (${cacheType} mode)`) :
+      console.log("Caching disabled")
+  });
+} startServer();
+
+
+
+
+
+
+
 
 app.get("/", async (req, res) => res.json({message: "Icon Scraper server running"}));
 
@@ -49,7 +75,8 @@ app.delete(["/deleteAll", "/resetCache"], async (req, res) => {
   return res.status(status.id).json({message: status.message})
 })
 
-app.get("/fetchIcon", async (req, res) => { var icon = null
+app.get("/fetchIcon", async (req, res) => {
+  var icon = null
   const params = {
     reject_search_downed_domains: req.query.rejectDown,
     try_path_guessing: req.query.pathGuess,
@@ -62,11 +89,11 @@ app.get("/fetchIcon", async (req, res) => { var icon = null
     if (icon) {
       console.log("Cached icon found")
 
-      if (icon.startsWith("http://") || icon.startsWith("https://")){
+      if (icon.startsWith("http://") || icon.startsWith("https://")) {
         console.log(`redirecting to: ${icon}`)
         return res.redirect(icon);
-      } 
-      
+      }
+
       else {
         let icon_file = path.resolve(
           path.dirname(fileURLToPath(import.meta.url)),

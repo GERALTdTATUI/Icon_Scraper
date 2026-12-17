@@ -1,6 +1,9 @@
 app/icon-cache
 node_modules
 npm-debug.log
+package-lock.json
+.env.example
+.env
 Dockerfile
 docker-compose.yml
 .dockerignore

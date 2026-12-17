@@ -11,3 +11,5 @@ services:
       - "3000"
     ports:
       - "${PORT:-3000}:3000"
+    volumes:
+      # - ./:/home/node/app/icon-cache:ro # You can mount the cache folder on the host

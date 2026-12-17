@@ -65,15 +65,15 @@ function print_request_details(domain, params) {
     Path guessing when no icons found normally: ${params.try_path_guessing ? "YES" : "NO"};
     Using external APIs as fallback: ${params.use_external_apis ? "YES" : "NO"};
   `);
+  console.log("===============================================================================")
 }
 
 function send_status(status, type, url, result) {
   switch(status) {
-    case "success": console.log(`Icon found through ${type}, redirecting to: ${result}`); break;
+    case "success": console.log(`Icon found for ${url} through ${type}, redirecting to: ${result}`); break;
     case "error": console.log("Scraper couldn't find any icon: " + url); break;
     default: console.log("Fuction not supported")
   }
-  console.log("===============================================================================")
   return result
 }
 
@@ -171,7 +171,7 @@ export async function getBestIcon(targetUrl, params = {}, timeout = 8000) {
       }
 
     } catch (e) {
-      console.warn(`Normal scraping failed: ${e.message}`);
+      console.warn(`Normal scraping failed (${normalizedUrl}): ${e.message}`);
     }
 
     if (cfg.reject_search_downed_domains)
@@ -193,6 +193,12 @@ export async function getBestIcon(targetUrl, params = {}, timeout = 8000) {
             signal: controller.signal
           });
 
+          const contentType = headRes.headers.get("content-type");
+
+          if (!contentType?.startsWith("image/")) {
+            continue
+          }
+
           if (headRes.ok) {
             return send_status(
               "success",
@@ -202,9 +208,10 @@ export async function getBestIcon(targetUrl, params = {}, timeout = 8000) {
             );
           }
         } catch (e) {
-          console.warn(`Path guessing failed (${ICON_PATHS.indexOf(path) + 1}): ${e.message}`);
+          // Removed to prevent log spamming
+          // console.warn(`Path guessing failed (${ICON_PATHS.indexOf(path) + 1}): ${e.message}`);
         }
-      }
+      } console.warn(`Path guessing failed (${normalizedUrl})`);
     }
 
     // Fallback 2: External APIs

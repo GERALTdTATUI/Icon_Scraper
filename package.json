@@ -1,6 +1,6 @@
 {
   "name": "Node Icon Scraper",
-  "version": "1.0.0",
+  "version": "2.3.0",
   "description": "Custom API intended to scrape icons from websites",
   "type": "module",
   "main": "app/app.js",
