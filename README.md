@@ -1,6 +1,6 @@
 # Node Icon Scraper
 
-A lightweight REST API built with Node.js and Express that finds a website's icon and redirects the request to the selected icon URL.
+A lightweight REST API built with Node.js and Express that finds a website's icon and redirects the request to the selected icon URL. It also supports optional caching of icon URLs or image files.
 
 The project is designed to run as a Docker container, making it easy to deploy alongside other self-hosted services.
 
@@ -28,7 +28,7 @@ The first successful result is returned as a redirect. If no icon can be found, 
 
 ## API
 
-### `GET /`
+### `GET /fetchIcon`
 
 Finds the best available icon for the requested website.
 
@@ -48,36 +48,59 @@ Boolean parameters accept `true`, `false`, `1`, or `0` (case-insensitive).
 Search for a website icon:
 
 ```http
-GET /?url=example.com
+GET /fetchIcon?url=example.com
 ```
 
 Use an explicit URL and disable external services:
 
 ```http
-GET /?url=https://example.com&useAPI=false
+GET /fetchIcon?url=https://example.com&useAPI=false
 ```
 
 Only inspect the page's HTML metadata:
 
 ```http
-GET /?url=example.com&pathGuess=false&useAPI=false
+GET /fetchIcon?url=example.com&pathGuess=false&useAPI=false
 ```
 
 Stop if the website responds with a non-successful status:
 
 ```http
-GET /?url=example.com&rejectDown=true
+GET /fetchIcon?url=example.com&rejectDown=true
 ```
 
 ### Responses
 
 **Icon found**
 
-The API responds with an HTTP redirect (`302`) to the selected icon URL. The client follows the redirect to retrieve the image.
+The API redirects (`302`) to the selected icon URL. When `CACHE_TYPE=full` and the icon is already cached, the API serves the locally stored image instead.
 
 **No icon found**
 
 The API responds with `404 Not Found` and a JSON message:
+
+## Icon cache
+
+Caching is controlled by the `CACHE_TYPE` environment variable. It accepts `none`, `url`, or `full` (case-insensitive) and defaults to `none`.
+
+| Value | Behavior |
+|---|---|
+| `none` | Disables caching. |
+| `url` | Stores the website URL and icon URL in a JSON file. |
+| `full` | Stores the website URL and icon URL, downloads the image, and saves it on the server. Cached images are served by the API. |
+
+Example:
+
+```dotenv
+CACHE_TYPE=full
+```
+
+The cache is created automatically in `app/icon-cache/`, with its records in `cache.json` and downloaded images in `images/`.
+
+The API also provides these cache-management endpoints:
+
+- `DELETE /delete?url=<website-url>` – deletes the cache entry and its associated image, if present.
+- `DELETE /deleteAll` or `DELETE /resetCache` – clears the cache.
 
 ## Docker deployment
 
@@ -155,11 +178,16 @@ PORT=8080 npm start
 ```text
 .
 ├── app/
-│   ├── app.js             # Express API and HTTP endpoint
-│   └── icon-scraper.js    # Icon discovery and fallback logic
+│   ├── app.js             # Express API and HTTP endpoints
+│   ├── icon-scraper.js    # Icon discovery and fallback logic
+│   ├── icon-cache.js      # JSON and file-based icon cache
+│   └── icon-cache/        # Cache data and downloaded images (created automatically)
+│        └── cache.json    # Cache data file listing the icon file locations and site urls
+│        └── images        # Folder containing all cached images
 ├── Dockerfile             # Docker image definition
 ├── docker-compose.yml     # Container service configuration
 ├── package.json           # Project metadata, scripts and dependencies
+├── LICENSE                # MIT License
 └── README.md
 ```
 
@@ -167,20 +195,12 @@ PORT=8080 npm start
 
 - The scraper uses an eight-second timeout for the target-page request and subsequent fallback requests.
 - The icon search is based on HTML metadata, a predefined list of paths, and the configured external services. It does not render JavaScript or execute scripts from the target website.
-- The selected icon is returned as a URL redirect; the API does not download or store the icon.
+- By default, the selected icon is returned as a URL redirect. When `CACHE_TYPE=full`, the API downloads and stores the icon; when `CACHE_TYPE=url`, it stores only the icon URL.
 - External services may return a fallback image or placeholder rather than an icon hosted by the target website.
 - A website may block automated requests, require authentication, or expose its icon through mechanisms that this implementation does not inspect.
 
 > **Deployment security:** The `url` parameter causes the server to make HTTP requests to a user-supplied address. Do not expose this API publicly without adding URL validation and protections against requests to localhost, private network ranges, and cloud metadata endpoints. Otherwise, the endpoint may be abused to access internal services (SSRF).
 
-## Current code compatibility note
-
-The current source files mix CommonJS (`require`) and ES Module (`import` / `export`) syntax. The `package.json` does not declare an ES Module mode, so the module format must be made consistent before the application can start reliably.
-
-There is also a path difference between the Dockerfile's default command (`node app.js`) and the actual entry point (`app/app.js`). The Compose service overrides the image command with `npm run start`, which uses the latter path; direct `docker run` execution would still use the Dockerfile command.
-
-These are implementation issues in the current source, not additional setup steps.
-
 ## License
 
-This project is licensed under the [MIT License](https://opensource.org/license/mit/).
+This project is licensed under the [MIT License](LICENSE).
