@@ -1,3 +1,4 @@
+app/icon-cache
 node_modules
 npm-debug.log
 Dockerfile
